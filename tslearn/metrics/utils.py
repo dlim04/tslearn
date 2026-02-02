@@ -85,7 +85,7 @@ def _cdist_generic(
         )
 
         matrix[indices] = be.array(
-            Parallel(n_jobs=n_jobs, prefer="threads", verbose=verbose)(
+            Parallel(n_jobs=n_jobs, prefer="processes", verbose=verbose)(
                 delayed(dist_fun)(dataset1[i], dataset1[j], *args, **kwargs)
                 for i in range(len(dataset1))
                 for j in range(i if compute_diagonal else i + 1, len(dataset1))
@@ -98,7 +98,7 @@ def _cdist_generic(
         return matrix
     else:
         dataset2 = to_time_series_dataset(dataset2, dtype=dtype, be=be)
-        matrix = Parallel(n_jobs=n_jobs, prefer="threads", verbose=verbose)(
+        matrix = Parallel(n_jobs=n_jobs, prefer="processes", verbose=verbose)(
             delayed(dist_fun)(dataset1[i], dataset2[j], *args, **kwargs)
             for i in range(len(dataset1))
             for j in range(len(dataset2))
