@@ -1,4 +1,5 @@
 from joblib import Parallel, delayed
+from tqdm.auto import tqdm
 
 from tslearn.backend import instantiate_backend
 from tslearn.utils import to_time_series_dataset
@@ -84,11 +85,21 @@ def _cdist_generic(
             len(dataset1), k=0 if compute_diagonal else 1, m=len(dataset1)
         )
 
+        # Calculate total iterations for self-similarity (Triangle numbers)
+        # for the progress bar
+        if compute_diagonal:
+            total_pairs = len(dataset1) * (len(dataset1) + 1) // 2
+        else:
+            total_pairs = len(dataset1) * (len(dataset1) - 1) // 2
+
         matrix[indices] = be.array(
             Parallel(n_jobs=n_jobs, prefer="processes", verbose=verbose)(
-                delayed(dist_fun)(dataset1[i], dataset1[j], *args, **kwargs)
-                for i in range(len(dataset1))
-                for j in range(i if compute_diagonal else i + 1, len(dataset1))
+                tqdm(
+                    (delayed(dist_fun)(dataset1[i], dataset1[j], *args, **kwargs)
+                     for i in range(len(dataset1))
+                     for j in range(i if compute_diagonal else i + 1, len(dataset1))),
+                    total=total_pairs
+                )
             )
         )
 
@@ -99,8 +110,11 @@ def _cdist_generic(
     else:
         dataset2 = to_time_series_dataset(dataset2, dtype=dtype, be=be)
         matrix = Parallel(n_jobs=n_jobs, prefer="processes", verbose=verbose)(
-            delayed(dist_fun)(dataset1[i], dataset2[j], *args, **kwargs)
-            for i in range(len(dataset1))
-            for j in range(len(dataset2))
+            tqdm(
+                (delayed(dist_fun)(dataset1[i], dataset2[j], *args, **kwargs)
+                 for i in range(len(dataset1))
+                 for j in range(len(dataset2))),
+                total=len(dataset1) * len(dataset2)
+            )
         )
         return be.reshape(be.array(matrix), (len(dataset1), -1))
